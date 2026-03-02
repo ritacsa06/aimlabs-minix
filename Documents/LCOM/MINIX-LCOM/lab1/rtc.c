@@ -30,13 +30,13 @@ int rtc_read_date(rtc_date *date) {
     uint8_t regA, day, month, year;
     int ret;
 
-    // Wait until UIP bit is 0
+    
     do {
         ret = read_rtc_register(REG_A, &regA);
         if (ret != 0) return ret;
-    } while (is_set(regA, 7)); // UIP is bit 7
+    } while (is_set(regA, 7));
 
-    // Read day, month, year
+    
     ret = read_rtc_register(REG_DAY, &day);
     if (ret != 0) return ret;
     ret = read_rtc_register(REG_MONTH, &month);
@@ -44,10 +44,10 @@ int rtc_read_date(rtc_date *date) {
     ret = read_rtc_register(REG_YEAR, &year);
     if (ret != 0) return ret;
 
-    // Convert BCD to binary if necessary
-    ret = read_rtc_register(0x0B, &regA); // Register B
+   
+    ret = read_rtc_register(0x0B, &regA);
     if (ret != 0) return ret;
-    if (!is_set(regA, 2)) { // Bit 2 = 0 => BCD mode
+    if (!is_set(regA, 2)) { 
         day = bcd_to_bin(day);
         month = bcd_to_bin(month);
         year = bcd_to_bin(year);
