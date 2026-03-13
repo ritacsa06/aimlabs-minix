@@ -1,61 +1,53 @@
 #include "rtc.h"
-#include "bitwise.h"
-
 #include <minix/syslib.h>
-#include <stdint.h>
 
 #define RTC_ADDR_REG 0x70
 #define RTC_DATA_REG 0x71
+#define RTC_REG_A 0x0A
+#define RTC_REG_B 0x0B
+#define RTC_REG_DAY 0x07
+#define RTC_REG_MONTH 0x08
+#define RTC_REG_YEAR 0x09
+#define RTC_UIP_MSK (1 << 7)
+#define RTC_DM_MSK (1 << 2)
 
-#define REG_A 0x0A
-#define REG_DAY 0x07
-#define REG_MONTH 0x08
-#define REG_YEAR 0x09
-
-static int read_rtc_register(uint8_t reg, uint8_t *val) {
-    int ret;
-
-    ret = sys_outb(RTC_ADDR_REG, reg);
-    if (ret != 0) return ret;
-
-    ret = sys_inb(RTC_DATA_REG, (uint32_t*)val);
-    return ret;
+static uint8_t rtc_read_reg(uint8_t reg) {
+    sys_outb(RTC_ADDR_REG, reg);
+    uint8_t value;
+    sys_inb(RTC_DATA_REG, &value);
+    return value;
 }
 
-static int bcd_to_bin(uint8_t bcd) {
-    return ((bcd >> 4) * 10) + (bcd & 0x0F);
+static int bdc_to_bin(uint8_t bcd) {
+    return (bcd >> 4) * 10 + (bcd & 0x0F);
 }
 
 int rtc_read_date(rtc_date *date) {
-    uint8_t regA, day, month, year;
-    int ret;
-
-    
-    do {
-        ret = read_rtc_register(REG_A, &regA);
-        if (ret != 0) return ret;
-    } while (is_set(regA, 7));
-
-    
-    ret = read_rtc_register(REG_DAY, &day);
-    if (ret != 0) return ret;
-    ret = read_rtc_register(REG_MONTH, &month);
-    if (ret != 0) return ret;
-    ret = read_rtc_register(REG_YEAR, &year);
-    if (ret != 0) return ret;
-
-   
-    ret = read_rtc_register(0x0B, &regA);
-    if (ret != 0) return ret;
-    if (!is_set(regA, 2)) { 
-        day = bcd_to_bin(day);
-        month = bcd_to_bin(month);
-        year = bcd_to_bin(year);
+    if (date == NULL) {
+        return -1;
     }
-
-    date->day = day;
-    date->month = month;
-    date->year = year;
-
+    
+    // Read register B to check if BCD mode
+    uint8_t reg_b = rtc_read_reg(RTC_REG_B);
+    int is_bcd = !(reg_b & RTC_DM_MSK);
+    
+    // Wait for UIP (Update In Progress) flag to be 0
+    uint8_t reg_a;
+    do {
+        reg_a = rtc_read_reg(RTC_REG_A);
+    } while (reg_a & RTC_UIP_MSK);
+    
+    // Read date values
+    date->day = rtc_read_reg(RTC_REG_DAY);
+    date->month = rtc_read_reg(RTC_REG_MONTH);
+    date->year = rtc_read_reg(RTC_REG_YEAR);
+    
+    // Convert from BCD to binary if necessary
+    if (is_bcd) {
+        date->day = bdc_to_bin(date->day);
+        date->month = bdc_to_bin(date->month);
+        date->year = bdc_to_bin(date->year);
+    }
+    
     return 0;
 }
