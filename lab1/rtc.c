@@ -17,9 +17,10 @@ static int bcd_to_bin(uint8_t bcd) { return (bcd & 0xF) + ((bcd >> 4) * 10); }
 
 static uint8_t rtc_read_reg(uint8_t reg) {
     sys_outb(RTC_ADDR_REG, reg);
-    uint8_t value;
+    uint32_t value;
     sys_inb(RTC_DATA_REG, &value);
-    return value;
+    uint8_t value2 = (uint8_t) value;
+    return value2;
 }
 
 int rtc_read_date(rtc_date *date) {
