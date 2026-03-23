@@ -1,6 +1,6 @@
 #include <lcom/lcf.h> 
 #include <minix/syslib.h>
-#include <minix/type.h>
+#include <stdint.h>
 #include "rtc.h"
 
 #define RTC_ADDR_REG 0x70
