@@ -2,6 +2,10 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+<<<<<<< HEAD
+=======
+#include <stdarg.h>
+>>>>>>> 14fcac5ec07e017acb3860b3a9a6ecd65102bd5e
 
 #define MSK_END -1
 
