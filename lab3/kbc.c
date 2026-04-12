@@ -38,7 +38,7 @@ void (kbc_ih)(void) {
     return;
   }
 
-
+ 
   if (sys_inb(KBC_OUT_BUF, (uint32_t *) &scancode_byte) != OK) {
     ih_error = true;
     return;
@@ -51,7 +51,6 @@ void (kbc_ih)(void) {
 
   ih_error = false;
 }
-
 static int kbc_issue_command(uint8_t cmd) {
   uint8_t stat;
 

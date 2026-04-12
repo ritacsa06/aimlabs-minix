@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 
+
 #define KBC_IRQ         1
 #define KBC_OUT_BUF     0x60
 #define KBC_IN_BUF      0x60
@@ -22,7 +23,6 @@
 #define DELAY_US        20000
 #define MAX_RETRIES     10
 
-
 int  kbc_subscribe_int(uint8_t *bit_no);
 int  kbc_unsubscribe_int(void);
 void (kbc_ih)(void);
@@ -32,4 +32,4 @@ int kbc_read_cmd_byte(uint8_t *cmd_byte);
 int kbc_write_cmd_byte(uint8_t cmd_byte);
 int kbc_enable_int(void);
 
-#endif
+#endif 
