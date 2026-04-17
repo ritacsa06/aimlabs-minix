@@ -67,7 +67,7 @@ We declare that:
 4. We have not used AI tools to generate complete solutions that we present as entirely our own unaided work, and we have avoided plagiarism, whether from AI outputs or other sources.  
 5. If asked, we will provide details of which tools we used, for which files or parts of the project, and how we verified and adapted their outputs.
 
-Signed: `Nuno Sousa`, `<student name>`, `<student name>`, `<student name>`  
+Signed: `Nuno Sousa`, `Guilherme Pinho`, `<student name>`, `<student name>`  
 Date: `02/03/2026`
 
 ## Authors and acknowledgment
@@ -76,7 +76,7 @@ LCOM Project for group GRUPO_2LEIC06_4.
 Group members:
 
 - Nuno Sousa up202404498@up.pt
-<first name> <family name> (<email address>)
+- Guilherme Pinho up202407213@up.pt
 <first name> <family name> (<email address>)
 <first name> <family name> (<email address>)
 >>>>>>> 982debe39fc4c1df10909e8f67357e4d8660e9dc
