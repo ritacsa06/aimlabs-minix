@@ -55,11 +55,9 @@ int(kbd_test_scan)() {
             uint8_t byte = kbc_get_scancode_byte();
             bytes[size++] = byte;
  
-            /* if first byte is 0xE0, wait for the second byte */
             if (size == 1 && byte == TWO_BYTE_PREFIX)
               break;
  
-            /* we have a complete scancode */
             bool make = !(bytes[size - 1] & BREAKCODE_MSB);
             kbd_print_scancode(make, size, bytes);
  
@@ -113,13 +111,11 @@ int(kbd_test_poll)() {
     sys_inb_cnt++;
 #endif
  
-    /* discard on error */
     if (stat & (KBC_PARITY_ERR | KBC_TIMEOUT_ERR))
       continue;
  
     bytes[size++] = byte;
  
-    /* if first byte is 0xE0, wait for the second byte */
     if (size == 1 && byte == TWO_BYTE_PREFIX)
       continue;
  
@@ -132,7 +128,6 @@ int(kbd_test_poll)() {
     size = 0;
   }
  
-  /* re-enable KBC interrupts so Minix regains keyboard input */
   if (kbc_enable_int() != 0)
     return 1;
  
@@ -150,7 +145,6 @@ int(kbd_test_timed_scan)(uint8_t n) {
   if (kbc_subscribe_int(&kbc_irq_set) != 0)
     return 1;
  
-  /* subscribe Timer 0 interrupts — uses IRQ 0 */
   int timer_hook = 0;
   if (sys_irqsetpolicy(0, IRQ_REENABLE, &timer_hook) != OK) {
     kbc_unsubscribe_int();
@@ -162,9 +156,9 @@ int(kbd_test_timed_scan)(uint8_t n) {
   uint8_t size = 0;
   bool done = false;
  
-  uint32_t timer_cnt = 0;        /* counts timer interrupts                */
-  uint32_t idle_ticks = 0;       /* ticks since last scancode              */
-  uint32_t ticks_per_sec = 60;   /* Timer 0 default frequency is 60 Hz    */
+  uint32_t timer_cnt = 0;       
+  uint32_t idle_ticks = 0;     
+  uint32_t ticks_per_sec = 60;  
  
   int ipc_status;
   message msg;
@@ -179,7 +173,7 @@ int(kbd_test_timed_scan)(uint8_t n) {
     if (is_ipc_notify(ipc_status)) {
       switch (_ENDPOINT_P(msg.m_source)) {
         case HARDWARE:
-          /* Timer interrupt */
+        
           if (msg.m_notify.interrupts & timer_irq_set) {
             timer_cnt++;
             idle_ticks++;
@@ -188,14 +182,13 @@ int(kbd_test_timed_scan)(uint8_t n) {
               done = true;
           }
  
-          /* KBC interrupt */
           if (msg.m_notify.interrupts & kbc_irq_set) {
             kbc_ih();
  
             if (kbc_get_ih_error())
               break;
  
-            idle_ticks = 0;   /* reset idle counter on any scancode */
+            idle_ticks = 0;   
  
             uint8_t byte = kbc_get_scancode_byte();
             bytes[size++] = byte;
