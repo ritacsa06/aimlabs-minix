@@ -7,7 +7,6 @@
 
 #define MOUSE_IRQ           12    
 
-// Portas de I/O do i8042
 #define KBC_CMD_REG         0x64  
 #define KBC_STATUS_REG      0x64  
 #define KBC_OUT_BUF         0x60  
