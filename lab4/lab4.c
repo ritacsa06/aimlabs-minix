@@ -16,13 +16,11 @@ extern uint8_t mouse_byte;
 extern uint32_t timer_counter;
 int proj_main_loop(int argc, char *argv[]) {
     
-    // TESTE 1: Testa 10 pacotes de movimentos do rato
     //return mouse_test_packet(10);
 
-    // TESTE 2: Testa a inatividade de 5 segundos
      return mouse_test_async(5);
 
-    // =================================================================
+   
 }
 
 int main(int argc, char *argv[]) {
