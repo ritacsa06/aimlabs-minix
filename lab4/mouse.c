@@ -10,11 +10,9 @@ uint8_t mouse_byte;
 int (mouse_subscribe_int)(uint8_t *bit_no) {
     if (bit_no == NULL) return 1;
     
-    *bit_no = mouse_hook_id;
-    
-    if (sys_irqsetpolicy(MOUSE_IRQ, IRQ_REENABLE | IRQ_EXCLUSIVE, &mouse_hook_id) != 0) {
+    if (sys_irqsetpolicy(MOUSE_IRQ, IRQ_REENABLE | IRQ_EXCLUSIVE, &mouse_hook_id) != 0)
         return 1;
-    }
+    *bit_no = (uint8_t)mouse_hook_id; /* capture AFTER syscall */
     return 0;
 }
 
@@ -91,4 +89,38 @@ int (mouse_write_cmd)(uint8_t cmd) {
     }
     
     return 1; 
+}
+
+/* ---- Packet parsing ---- */
+
+static uint8_t pkt_buf[3];
+static int     pkt_idx = 0;
+
+uint8_t (mouse_get_last_byte)(void) {
+    return mouse_byte;
+}
+
+bool (mouse_process_byte)(uint8_t byte, mouse_packet_t *pkt) {
+    /* First byte must have bit 3 set */
+    if (pkt_idx == 0 && !(byte & BIT(3))) return false;
+
+    pkt_buf[pkt_idx++] = byte;
+    if (pkt_idx < 3) return false;
+
+    pkt_idx = 0;
+    if (!pkt) return true;
+
+    pkt->lb         = (pkt_buf[0] & BIT(0)) != 0;
+    pkt->rb         = (pkt_buf[0] & BIT(1)) != 0;
+    pkt->mb         = (pkt_buf[0] & BIT(2)) != 0;
+    pkt->overflow_x = (pkt_buf[0] & BIT(6)) != 0;
+    pkt->overflow_y = (pkt_buf[0] & BIT(7)) != 0;
+
+    pkt->delta_x = (int16_t)pkt_buf[1];
+    if (pkt_buf[0] & BIT(4)) pkt->delta_x |= (int16_t)0xFF00;
+
+    pkt->delta_y = (int16_t)pkt_buf[2];
+    if (pkt_buf[0] & BIT(5)) pkt->delta_y |= (int16_t)0xFF00;
+
+    return true;
 }

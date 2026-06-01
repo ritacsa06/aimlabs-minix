@@ -1,7 +1,7 @@
 #include <lcom/lcf.h>
 #include "kbc.h"
 
-static int hook_id = 1;
+static int hook_id = 13; /* must differ from timer(1), mouse(12), rtc(8) */
 static uint8_t scancode_byte;
 static bool ih_error = false;
 
@@ -17,8 +17,10 @@ int kbc_subscribe_int(uint8_t *bit_no) {
   if (bit_no == NULL)
     return 1;
 
-  *bit_no = hook_id;
-  return sys_irqsetpolicy(KBC_IRQ, IRQ_REENABLE | IRQ_EXCLUSIVE, &hook_id);
+  if (sys_irqsetpolicy(KBC_IRQ, IRQ_REENABLE | IRQ_EXCLUSIVE, &hook_id) != OK)
+    return 1;
+  *bit_no = (uint8_t)hook_id; /* capture AFTER syscall - kernel may modify hook_id */
+  return 0;
 }
 
 int kbc_unsubscribe_int(void) {

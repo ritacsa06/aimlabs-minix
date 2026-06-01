@@ -3,6 +3,7 @@
 
 #include <lcom/lcf.h>
 #include <stdint.h>
+#include <stdbool.h>
 
 
 #define MOUSE_IRQ           12    
@@ -34,5 +35,15 @@ void (mouse_ih)();
 
 
 int (mouse_write_cmd)(uint8_t cmd);
+
+/* ---- PS/2 packet ---- */
+typedef struct {
+    bool    lb, rb, mb;
+    int16_t delta_x, delta_y;
+    bool    overflow_x, overflow_y;
+} mouse_packet_t;
+
+uint8_t (mouse_get_last_byte)(void);
+bool    (mouse_process_byte)(uint8_t byte, mouse_packet_t *pkt);
 
 #endif 
