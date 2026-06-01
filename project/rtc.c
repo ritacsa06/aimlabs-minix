@@ -38,7 +38,7 @@ int rtc_subscribe_int(uint8_t *bit_no) {
     uint8_t reg_b = rtc_read_reg(RTC_REG_B);
     rtc_write_reg(RTC_REG_B, (uint8_t)(reg_b | RTC_UIE_MSK));
     if (sys_irqsetpolicy(RTC_IRQ, IRQ_REENABLE, &rtc_hook_id) != OK) return 1;
-    *bit_no = (uint8_t)rtc_hook_id; /* capture AFTER syscall */
+    *bit_no = (uint8_t)rtc_hook_id;
     return 0;
 }
 
@@ -49,7 +49,7 @@ int rtc_unsubscribe_int(void) {
 }
 
 void rtc_ih_handler(void) {
-    rtc_read_reg(RTC_REG_C); /* acknowledge interrupt */
+    rtc_read_reg(RTC_REG_C);
 }
 
 void rtc_get_time(uint8_t *h, uint8_t *m, uint8_t *s) {

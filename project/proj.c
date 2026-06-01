@@ -10,8 +10,6 @@
 
 int main(int argc, char *argv[]) {
     lcf_set_language("EN-US");
-    /* Do NOT enable trace_calls or log_output in a game — they write to disk
-       on every syscall at 60 Hz and cause severe blocking / input freeze. */
     if (lcf_start(argc, argv)) return 1;
     lcf_cleanup();
     return 0;
@@ -56,7 +54,6 @@ int (proj_main_loop)(int argc, char *argv[]) {
     int16_t frame_dx    = 0, frame_dy = 0;
     bool    frame_click = false, lb_prev = false, two_byte = false;
 
-    /* Render initial frame so screen isn't black while waiting for first timer tick */
     game_render(&ctx);
 
     while (running) {
@@ -80,8 +77,6 @@ int (proj_main_loop)(int argc, char *argv[]) {
                     if (sc == TWO_BYTE_PREFIX) {
                         two_byte = true;
                     } else {
-                        /* Pass every non-prefix byte (including 2nd byte of
-                           two-byte sequences like arrow keys 0xE0 0x48/0x50) */
                         game_handle_key(&ctx, sc);
                         two_byte = false;
                     }

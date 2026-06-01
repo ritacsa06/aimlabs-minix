@@ -3,9 +3,6 @@
 #include "font.h"
 #include "video.h"
 
-/* 5x7 bitmap font, column-major.
- * glyph[col] has bit r set if pixel (col, row) is lit (bit 0 = top row).
- * Indexed as FONT_DATA[ch - 32] for ch in [32, 90]. */
 #define FONT_FIRST  32
 #define FONT_LAST   90
 #define FONT_W       5

@@ -7,7 +7,6 @@
 #include "font.h"
 #include "rtc.h"
 
-/* ---- RNG ---- */
 static uint32_t rng_next(game_ctx_t *ctx) {
     ctx->rng = ctx->rng * 1664525u + 1013904223u;
     return ctx->rng;
@@ -17,7 +16,6 @@ static uint32_t rng_range(game_ctx_t *ctx, uint32_t lo, uint32_t hi) {
     return lo + rng_next(ctx) % (hi - lo + 1u);
 }
 
-/* ---- Helpers ---- */
 static uint32_t spawn_interval_for(difficulty_t d) {
     switch (d) {
         case DIFF_EASY:   return SPAWN_INTERVAL_EASY;
@@ -27,7 +25,6 @@ static uint32_t spawn_interval_for(difficulty_t d) {
     }
 }
 
-/* ---- Targets ---- */
 static void targets_clear(game_ctx_t *ctx) {
     for (int i = 0; i < MAX_TARGETS; i++) ctx->targets[i].active = false;
 }
@@ -53,7 +50,6 @@ static bool target_hit(const target_t *t, int16_t cx, int16_t cy) {
            cy >= (int16_t)t->y && cy < (int16_t)(t->y + t->size);
 }
 
-/* ---- game_init ---- */
 void game_init(game_ctx_t *ctx) {
     memset(ctx, 0, sizeof(*ctx));
     ctx->state    = GS_MENU;
@@ -78,7 +74,6 @@ static void game_start(game_ctx_t *ctx) {
     target_spawn(ctx);
 }
 
-/* ---- game_update ---- */
 bool game_update(game_ctx_t *ctx, int16_t dx, int16_t dy, bool click) {
     int32_t nx = (int32_t)ctx->cursor_x + dx;
     int32_t ny = (int32_t)ctx->cursor_y - dy;
@@ -136,15 +131,14 @@ bool game_update(game_ctx_t *ctx, int16_t dx, int16_t dy, bool click) {
     return true;
 }
 
-/* ---- game_handle_key ---- */
 void game_handle_key(game_ctx_t *ctx, uint8_t sc) {
     switch (ctx->state) {
     case GS_MENU:
-        /* UP arrow (0x48, 2nd byte of E0 48) or W (0x11) */
+
         if ((sc == 0x48 || sc == 0x11) && ctx->menu_sel > 0) ctx->menu_sel--;
-        /* DOWN arrow (0x50, 2nd byte of E0 50) or S (0x1F) */
+
         else if ((sc == 0x50 || sc == 0x1F) && ctx->menu_sel < 2) ctx->menu_sel++;
-        /* ENTER (0x1C) */
+
         else if (sc == 0x1C) { ctx->difficulty = (difficulty_t)ctx->menu_sel; game_start(ctx); }
         break;
     case GS_PLAYING:
@@ -160,7 +154,6 @@ void game_notify_rtc(game_ctx_t *ctx) {
     rtc_get_time(&ctx->rtc_h, &ctx->rtc_m, &ctx->rtc_s);
 }
 
-/* ---- Rendering ---- */
 static void draw_cursor(int16_t cx, int16_t cy) {
     int arm = CURSOR_RADIUS + 5;
     uint16_t x = (uint16_t)cx, y = (uint16_t)cy;
@@ -186,7 +179,7 @@ static void draw_target(const target_t *t) {
     uint16_t my = (uint16_t)(t->y + t->size/2);
     screen_draw_hline((uint16_t)(mx-4), my, 9, COLOR_BLACK);
     screen_draw_vline(mx, (uint16_t)(my-4), 9, COLOR_BLACK);
-    /* life bar */
+    
     uint16_t by = (uint16_t)(t->y + t->size + 3);
     if (by + 4 < SCREEN_H) {
         screen_draw_rect(t->x, by, t->size, 4, COLOR_DARK_GRAY);
