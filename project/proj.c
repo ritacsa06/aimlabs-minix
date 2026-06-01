@@ -10,8 +10,8 @@
 
 int main(int argc, char *argv[]) {
     lcf_set_language("EN-US");
-    lcf_trace_calls("/home/lcom/labs/project/trace.txt");
-    lcf_log_output("/home/lcom/labs/project/output.txt");
+    /* Do NOT enable trace_calls or log_output in a game — they write to disk
+       on every syscall at 60 Hz and cause severe blocking / input freeze. */
     if (lcf_start(argc, argv)) return 1;
     lcf_cleanup();
     return 0;
@@ -93,8 +93,8 @@ int (proj_main_loop)(int argc, char *argv[]) {
                 (mouse_ih)();
                 uint8_t raw = mouse_get_last_byte();
                 if (mouse_process_byte(raw, &mpkt)) {
-                    if (!mpkt.overflow_x) frame_dx = (int16_t)(frame_dx + mpkt.delta_x);
-                    if (!mpkt.overflow_y) frame_dy = (int16_t)(frame_dy + mpkt.delta_y);
+                    if (!mpkt.overflow_x) frame_dx = (int16_t)(frame_dx + mpkt.delta_x / 2);
+                    if (!mpkt.overflow_y) frame_dy = (int16_t)(frame_dy + mpkt.delta_y / 2);
                     if (mpkt.lb && !lb_prev) frame_click = true;
                     lb_prev = mpkt.lb;
                 }
