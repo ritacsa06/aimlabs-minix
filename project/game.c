@@ -21,6 +21,7 @@ static uint32_t spawn_interval_for(difficulty_t d) {
         case DIFF_EASY:   return SPAWN_INTERVAL_EASY;
         case DIFF_MEDIUM: return SPAWN_INTERVAL_MEDIUM;
         case DIFF_HARD:   return SPAWN_INTERVAL_HARD;
+        case DIFF_MOVING: return SPAWN_INTERVAL_MOVING;
         default:          return SPAWN_INTERVAL_MEDIUM;
     }
 }
@@ -43,7 +44,14 @@ static void target_spawn(game_ctx_t *ctx) {
     ctx->targets[slot].size     = size;
     ctx->targets[slot].lifetime = TARGET_LIFETIME;
     ctx->targets[slot].max_life = TARGET_LIFETIME;
-    ctx->targets[slot].fade     = 0; /* starts invisible, fades in */
+    ctx->targets[slot].fade     = 0;
+    /* Moving mode: random speed 1-3 px/frame, random direction */
+    if (ctx->difficulty == DIFF_MOVING) {
+        int8_t speed = (int8_t)(1 + rng_next(ctx) % 3);
+        ctx->targets[slot].vx = (rng_next(ctx) & 1) ? speed : (int8_t)(-speed);
+    } else {
+        ctx->targets[slot].vx = 0;
+    }
 }
 
 static bool target_hit(const target_t *t, int16_t cx, int16_t cy) {
@@ -58,6 +66,7 @@ void game_init(game_ctx_t *ctx) {
     ctx->cursor_y = SCREEN_H / 2;
     ctx->menu_sel = 1;
     ctx->rng      = rtc_get_seed();
+    /* high_score[] starts at 0 (session best) */
     rtc_get_time(&ctx->rtc_h, &ctx->rtc_m, &ctx->rtc_s);
 }
 
@@ -91,7 +100,15 @@ bool game_update(game_ctx_t *ctx, int16_t dx, int16_t dy, bool click) {
     case GS_PLAYING:
         ctx->frame++;
         if (ctx->time_left > 0) ctx->time_left--;
-        else { ctx->state = GS_GAME_OVER; break; }
+        else {
+            ctx->state = GS_GAME_OVER;
+            ctx->new_high_score = false;
+            if (ctx->score > ctx->high_score[ctx->difficulty]) {
+                ctx->high_score[ctx->difficulty] = ctx->score;
+                ctx->new_high_score = true;
+            }
+            break;
+        }
 
         ctx->spawn_timer++;
         if (ctx->spawn_timer >= ctx->spawn_interval) {
@@ -108,7 +125,21 @@ bool game_update(game_ctx_t *ctx, int16_t dx, int16_t dy, bool click) {
                 if (ctx->targets[i].lifetime == 0) {
                     ctx->targets[i].active = false;
                     ctx->misses++; ctx->streak = 0;
+                    continue;
                 }
+            }
+            /* Horizontal movement (Moving difficulty) */
+            if (ctx->targets[i].vx != 0) {
+                int32_t nx = (int32_t)ctx->targets[i].x + ctx->targets[i].vx;
+                /* Bounce off left/right walls */
+                if (nx < 0) {
+                    nx = 0;
+                    ctx->targets[i].vx = (int8_t)(-ctx->targets[i].vx);
+                } else if (nx + ctx->targets[i].size > SCREEN_W) {
+                    nx = (int32_t)(SCREEN_W - ctx->targets[i].size);
+                    ctx->targets[i].vx = (int8_t)(-ctx->targets[i].vx);
+                }
+                ctx->targets[i].x = (uint16_t)nx;
             }
         }
         if (click) {
@@ -125,15 +156,19 @@ bool game_update(game_ctx_t *ctx, int16_t dx, int16_t dy, bool click) {
                 uint32_t life_pct    = ctx->targets[best].lifetime * 100u / ctx->targets[best].max_life;
                 uint32_t size_bonus  = (uint32_t)((TARGET_MAX_SIZE - best_sz) * 2u);
                 uint32_t early_bonus = life_pct; /* 100 if clicked right away, 0 if last second */
-                uint32_t streak_bonus = (ctx->streak >= 3) ? STREAK_BONUS : 0;
-                ctx->score += BASE_SCORE_HIT + size_bonus + early_bonus + streak_bonus;
+                uint32_t base = BASE_SCORE_HIT + size_bonus + early_bonus;
+                /* Streak multiplier: streak 1→ ×1, streak 2→ ×2, capped at ×10 */
+                uint32_t multiplier = ctx->streak < 10 ? ctx->streak : 10;
+                if (multiplier < 1) multiplier = 1;
+                ctx->score += base * multiplier;
             } else {
                 ctx->streak = 0;
             }
         }
         break;
     case GS_GAME_OVER:
-        if (click) ctx->state = GS_MENU;
+        /* Advance only via ENTER key (handled in game_handle_key) */
+        (void)click;
         break;
     }
     return true;
@@ -145,7 +180,7 @@ void game_handle_key(game_ctx_t *ctx, uint8_t sc) {
 
         if ((sc == 0x48 || sc == 0x11) && ctx->menu_sel > 0) ctx->menu_sel--;
 
-        else if ((sc == 0x50 || sc == 0x1F) && ctx->menu_sel < 2) ctx->menu_sel++;
+        else if ((sc == 0x50 || sc == 0x1F) && ctx->menu_sel < DIFF_COUNT - 1) ctx->menu_sel++;
 
         else if (sc == 0x1C) { ctx->difficulty = (difficulty_t)ctx->menu_sel; game_start(ctx); }
         break;
@@ -153,7 +188,7 @@ void game_handle_key(game_ctx_t *ctx, uint8_t sc) {
         if (sc == 0x01) ctx->state = GS_GAME_OVER;
         break;
     case GS_GAME_OVER:
-        if (sc == 0x1C || sc == 0x01) ctx->state = GS_MENU;
+        if (sc == 0x1C) ctx->state = GS_MENU; /* ENTER only */
         break;
     }
 }
@@ -278,24 +313,46 @@ static void draw_hud(const game_ctx_t *ctx) {
 
 static void render_menu(const game_ctx_t *ctx) {
     screen_fill(COLOR_BG);
-    font_draw_string_centred("AIMLABS", 80, COLOR_WHITE, 5);
-    font_draw_string_centred("LCOM 2026", 135, COLOR_GRAY, 2);
+    font_draw_string_centred("AIMLABS", 90, COLOR_WHITE, 5);
 
-    const char *labels[3] = {"EASY","MEDIUM","HARD"};
-    uint32_t    cols[3]   = {COLOR_GREEN, COLOR_YELLOW, COLOR_RED};
-    for (int i = 0; i < 3; i++) {
+    /* ---- High scores panel: 4 columns ---- */
+    const char *diff_names[4] = {"EASY","MED","HARD","MOV"};
+    uint32_t    diff_cols[4]  = {COLOR_GREEN, COLOR_YELLOW, COLOR_RED, COLOR_CYAN};
+    uint16_t panel_w = 480, panel_x = (uint16_t)((SCREEN_W - panel_w) / 2);
+    uint16_t panel_y = 158;
+    screen_draw_rect(panel_x, panel_y, panel_w, 52, COLOR_UI_BG);
+    screen_draw_rect_outline(panel_x, panel_y, panel_w, 52, COLOR_UI_BORDER);
+    font_draw_string_centred("BEST SCORES", (uint16_t)(panel_y + 6), COLOR_GRAY, 1);
+    for (int i = 0; i < 4; i++) {
+        uint16_t col_cx = (uint16_t)(panel_x + 60 + i * 120);
+        uint16_t label_x = (uint16_t)(col_cx - font_string_width(diff_names[i], 1) / 2);
+        font_draw_string(diff_names[i], label_x, (uint16_t)(panel_y + 20), diff_cols[i], 1);
+        char sbuf[12]; int slen = 0;
+        uint32_t sv = ctx->high_score[i];
+        if (sv == 0) { sbuf[slen++] = '0'; }
+        else { uint32_t t=sv; while(t){sbuf[slen++]=(char)('0'+t%10);t/=10;} }
+        for (int a=0,b=slen-1;a<b;a++,b--){char t=sbuf[a];sbuf[a]=sbuf[b];sbuf[b]=t;}
+        sbuf[slen]='\0';
+        uint16_t sw = font_string_width(sbuf, 2);
+        font_draw_string(sbuf, (uint16_t)(col_cx - sw/2), (uint16_t)(panel_y + 32), COLOR_WHITE, 2);
+    }
+
+    /* ---- Difficulty selector: 4 options, tighter spacing ---- */
+    const char *labels[4] = {"EASY","MEDIUM","HARD","MOVING"};
+    uint32_t    cols[4]   = {COLOR_GREEN, COLOR_YELLOW, COLOR_RED, COLOR_CYAN};
+    for (int i = 0; i < 4; i++) {
         bool sel = (ctx->menu_sel == i);
-        uint16_t y = (uint16_t)(230 + i*70);
+        uint16_t y = (uint16_t)(240 + i*58);
         if (sel) {
-            uint16_t bw=280, bh=50, bx=(uint16_t)((SCREEN_W-bw)/2);
-            screen_draw_rect(bx,(uint16_t)(y-8),bw,bh,COLOR_UI_BG);
-            screen_draw_rect_outline(bx,(uint16_t)(y-8),bw,bh,cols[i]);
+            uint16_t bw=280, bh=44, bx=(uint16_t)((SCREEN_W-bw)/2);
+            screen_draw_rect(bx,(uint16_t)(y-6),bw,bh,COLOR_UI_BG);
+            screen_draw_rect_outline(bx,(uint16_t)(y-6),bw,bh,cols[i]);
         }
         font_draw_string_centred(labels[i], y, sel ? cols[i] : COLOR_DARK_GRAY, 3);
     }
-    font_draw_string_centred("UP / DOWN  SELECT", 460, COLOR_GRAY, 1);
-    font_draw_string_centred("ENTER OR CLICK  START", 476, COLOR_GRAY, 1);
-    font_draw_string_centred("ESC  QUIT", 492, COLOR_GRAY, 1);
+    font_draw_string_centred("UP / DOWN  SELECT", 482, COLOR_GRAY, 1);
+    font_draw_string_centred("ENTER OR CLICK  START", 498, COLOR_GRAY, 1);
+    font_draw_string_centred("ESC  QUIT", 514, COLOR_GRAY, 1);
     draw_cursor(ctx->cursor_x, ctx->cursor_y);
 }
 
@@ -309,21 +366,37 @@ static void render_playing(const game_ctx_t *ctx) {
 
 static void render_game_over(const game_ctx_t *ctx) {
     screen_fill(COLOR_BG);
-    font_draw_string_centred("GAME OVER", 110, COLOR_RED, 4);
+
+    /* New high score banner */
+    if (ctx->new_high_score)
+        font_draw_string_centred("NEW HIGH SCORE!", 70, COLOR_YELLOW, 3);
+
+    font_draw_string_centred("GAME OVER", (uint16_t)(ctx->new_high_score ? 110 : 90),
+                              COLOR_RED, 4);
+
     uint16_t px=260, py=210;
     screen_draw_rect(px, py, 280, 170, COLOR_UI_BG);
     screen_draw_rect_outline(px, py, 280, 170, COLOR_UI_BORDER);
+
     font_draw_string("SCORE",(uint16_t)(px+16),(uint16_t)(py+16),COLOR_GRAY,1);
     font_draw_uint(ctx->score,(uint16_t)(px+16),(uint16_t)(py+28),COLOR_WHITE,3);
+
+    /* Show best score for this difficulty */
+    font_draw_string("BEST",(uint16_t)(px+160),(uint16_t)(py+16),COLOR_GRAY,1);
+    font_draw_uint(ctx->high_score[ctx->difficulty],
+                   (uint16_t)(px+160),(uint16_t)(py+28),COLOR_YELLOW,2);
+
     font_draw_string("HITS",(uint16_t)(px+16),(uint16_t)(py+80),COLOR_GRAY,1);
     font_draw_uint(ctx->hits,(uint16_t)(px+70),(uint16_t)(py+80),COLOR_GREEN,2);
     font_draw_string("MISS",(uint16_t)(px+150),(uint16_t)(py+80),COLOR_GRAY,1);
     font_draw_uint(ctx->misses,(uint16_t)(px+204),(uint16_t)(py+80),COLOR_RED,2);
+
     uint32_t acc=(ctx->hits+ctx->misses>0)?ctx->hits*100u/(ctx->hits+ctx->misses):0;
     font_draw_string("ACC",(uint16_t)(px+16),(uint16_t)(py+110),COLOR_GRAY,1);
     font_draw_uint(acc,(uint16_t)(px+16),(uint16_t)(py+122),COLOR_CYAN,2);
     font_draw_string("%",(uint16_t)(px+16+font_string_width("100",2)),(uint16_t)(py+122),COLOR_CYAN,2);
-    font_draw_string_centred("CLICK OR ENTER - PLAY AGAIN", 420, COLOR_GRAY, 1);
+
+    font_draw_string_centred("ENTER - PLAY AGAIN", 420, COLOR_GRAY, 1);
 }
 
 void game_render(const game_ctx_t *ctx) {
