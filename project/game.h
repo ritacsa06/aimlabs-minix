@@ -15,6 +15,7 @@
 #define TARGET_MIN_SIZE   35
 #define TARGET_MAX_SIZE   90
 #define TARGET_LIFETIME   (3 * TIMER_FREQ_HZ)
+#define FADE_FRAMES       (TIMER_FREQ_HZ / 2)  /* 0.5 s fade-in */
 
 #define SPAWN_INTERVAL_EASY   120u
 #define SPAWN_INTERVAL_MEDIUM  75u
@@ -31,8 +32,9 @@ typedef struct {
     bool     active;
     uint16_t x, y;
     uint16_t size;
-    uint32_t lifetime;
+    uint32_t lifetime;    /* counts DOWN from max_life → 0 */
     uint32_t max_life;
+    uint32_t fade;        /* counts UP from 0 → FADE_FRAMES (fully visible) */
 } target_t;
 
 typedef struct {

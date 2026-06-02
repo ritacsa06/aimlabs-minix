@@ -43,6 +43,7 @@ static void target_spawn(game_ctx_t *ctx) {
     ctx->targets[slot].size     = size;
     ctx->targets[slot].lifetime = TARGET_LIFETIME;
     ctx->targets[slot].max_life = TARGET_LIFETIME;
+    ctx->targets[slot].fade     = 0; /* starts invisible, fades in */
 }
 
 static bool target_hit(const target_t *t, int16_t cx, int16_t cy) {
@@ -98,10 +99,16 @@ bool game_update(game_ctx_t *ctx, int16_t dx, int16_t dy, bool click) {
         }
         for (int i = 0; i < MAX_TARGETS; i++) {
             if (!ctx->targets[i].active) continue;
-            if (ctx->targets[i].lifetime > 0) ctx->targets[i].lifetime--;
-            if (ctx->targets[i].lifetime == 0) {
-                ctx->targets[i].active = false;
-                ctx->misses++; ctx->streak = 0;
+            /* Advance fade-in */
+            if (ctx->targets[i].fade < FADE_FRAMES)
+                ctx->targets[i].fade++;
+            /* Countdown only after fully visible */
+            if (ctx->targets[i].fade >= FADE_FRAMES) {
+                if (ctx->targets[i].lifetime > 0) ctx->targets[i].lifetime--;
+                if (ctx->targets[i].lifetime == 0) {
+                    ctx->targets[i].active = false;
+                    ctx->misses++; ctx->streak = 0;
+                }
             }
         }
         if (click) {
@@ -114,11 +121,12 @@ bool game_update(game_ctx_t *ctx, int16_t dx, int16_t dy, bool click) {
             if (best >= 0) {
                 ctx->targets[best].active = false;
                 ctx->hits++; ctx->streak++;
-                uint32_t life_pct  = ctx->targets[best].lifetime * 100u / ctx->targets[best].max_life;
+                /* Reward clicking early: life_pct high = target is fresh */
+                uint32_t life_pct    = ctx->targets[best].lifetime * 100u / ctx->targets[best].max_life;
                 uint32_t size_bonus  = (uint32_t)((TARGET_MAX_SIZE - best_sz) * 2u);
-                uint32_t speed_bonus = 100u - life_pct;
+                uint32_t early_bonus = life_pct; /* 100 if clicked right away, 0 if last second */
                 uint32_t streak_bonus = (ctx->streak >= 3) ? STREAK_BONUS : 0;
-                ctx->score += BASE_SCORE_HIT + size_bonus + speed_bonus + streak_bonus;
+                ctx->score += BASE_SCORE_HIT + size_bonus + early_bonus + streak_bonus;
             } else {
                 ctx->streak = 0;
             }
@@ -170,21 +178,58 @@ static void draw_cursor(int16_t cx, int16_t cy) {
     screen_draw_rect((uint16_t)(x-1),(uint16_t)(y-1), 3, 3, COLOR_RED);
 }
 
+/* Linearly interpolate two 0xRRGGBB colours. alpha=0→c1, alpha=255→c2 */
+static uint32_t blend_color(uint32_t c1, uint32_t c2, uint32_t alpha) {
+    uint32_t inv = 255u - alpha;
+    uint8_t r = (uint8_t)(((c1>>16&0xFF)*inv + (c2>>16&0xFF)*alpha) / 255u);
+    uint8_t g = (uint8_t)(((c1>> 8&0xFF)*inv + (c2>> 8&0xFF)*alpha) / 255u);
+    uint8_t b = (uint8_t)(((c1    &0xFF)*inv + (c2    &0xFF)*alpha) / 255u);
+    return ((uint32_t)r<<16)|((uint32_t)g<<8)|b;
+}
+
 static void draw_target(const target_t *t) {
-    uint32_t pct = t->lifetime * 100u / t->max_life;
-    uint32_t col = pct > 60 ? COLOR_GREEN : pct > 30 ? COLOR_YELLOW : COLOR_RED;
+    bool fading = (t->fade < FADE_FRAMES);
+
+    /* Alpha: 0 = invisible (start of fade), 255 = fully visible */
+    uint32_t alpha = fading ? (t->fade * 255u / FADE_FRAMES) : 255u;
+
+    /* Target colour (green while fresh, stays green during fade-in) */
+    uint32_t pct = fading ? 100u : t->lifetime * 100u / t->max_life;
+    uint32_t full_col = pct > 60 ? COLOR_GREEN : pct > 30 ? COLOR_YELLOW : COLOR_RED;
+
+    /* Blend target colour with background for fade-in */
+    uint32_t col = blend_color(COLOR_BG, full_col, alpha);
+    uint32_t border = blend_color(COLOR_BG, COLOR_BLACK, alpha);
+
     screen_draw_rect(t->x, t->y, t->size, t->size, col);
-    screen_draw_rect_outline(t->x, t->y, t->size, t->size, COLOR_BLACK);
-    uint16_t mx = (uint16_t)(t->x + t->size/2);
-    uint16_t my = (uint16_t)(t->y + t->size/2);
-    screen_draw_hline((uint16_t)(mx-4), my, 9, COLOR_BLACK);
-    screen_draw_vline(mx, (uint16_t)(my-4), 9, COLOR_BLACK);
-    
+    screen_draw_rect_outline(t->x, t->y, t->size, t->size, border);
+
+    /* Centre crosshair (only draw when mostly visible) */
+    if (alpha > 128) {
+        uint16_t mx = (uint16_t)(t->x + t->size/2);
+        uint16_t my = (uint16_t)(t->y + t->size/2);
+        uint32_t cross = blend_color(COLOR_BG, COLOR_BLACK, alpha);
+        screen_draw_hline((uint16_t)(mx-4), my, 9, cross);
+        screen_draw_vline(mx, (uint16_t)(my-4), 9, cross);
+    }
+
+    /* Bar below target:
+       - During fade-in : fills left→right (shows target appearing)
+       - After fade-in  : drains right→left (counts down lifetime) */
     uint16_t by = (uint16_t)(t->y + t->size + 3);
     if (by + 4 < SCREEN_H) {
         screen_draw_rect(t->x, by, t->size, 4, COLOR_DARK_GRAY);
-        uint16_t fill = (uint16_t)(t->size * pct / 100u);
-        if (fill > 0) screen_draw_rect(t->x, by, fill, 4, col);
+        uint16_t fill;
+        uint32_t bar_col;
+        if (fading) {
+            /* Fill proportional to fade progress */
+            fill    = (uint16_t)(t->size * t->fade / FADE_FRAMES);
+            bar_col = blend_color(COLOR_BG, COLOR_GREEN, alpha);
+        } else {
+            fill    = (uint16_t)(t->size * pct / 100u);
+            bar_col = full_col;
+        }
+        if (fill > 0) screen_draw_rect(t->x, by, fill, 4, bar_col);
     }
 }
 
