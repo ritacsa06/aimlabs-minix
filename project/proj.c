@@ -53,6 +53,7 @@ int (proj_main_loop)(int argc, char *argv[]) {
     mouse_packet_t mpkt;
     int16_t frame_dx    = 0, frame_dy = 0;
     bool    frame_click = false, lb_prev = false, two_byte = false;
+    bool    alt_held    = false;
 
     game_render(&ctx);
 
@@ -77,10 +78,12 @@ int (proj_main_loop)(int argc, char *argv[]) {
                     if (sc == TWO_BYTE_PREFIX) {
                         two_byte = true;
                     } else {
-                        game_handle_key(&ctx, sc);
+                        if (sc == 0x38) alt_held = true;
+                        else if (sc == 0xB8) alt_held = false;
+                        else if (sc == 0x3E && alt_held) running = false;
+                        else game_handle_key(&ctx, sc);
                         two_byte = false;
                     }
-                    if (sc == ESC_BREAKCODE) running = false;
                 }
             }
 
