@@ -15,7 +15,7 @@
 #define TARGET_MIN_SIZE   35
 #define TARGET_MAX_SIZE   90
 #define TARGET_LIFETIME   (3 * TIMER_FREQ_HZ)
-#define FADE_FRAMES       (TIMER_FREQ_HZ / 2)  /* 0.5 s fade-in */
+#define FADE_FRAMES       (TIMER_FREQ_HZ / 2)
 
 #define SPAWN_INTERVAL_EASY   120u
 #define SPAWN_INTERVAL_MEDIUM  75u
@@ -23,10 +23,9 @@
 #define SPAWN_INTERVAL_MOVING  60u
 
 #define BASE_SCORE_HIT   100u
-/* Streak multiplier: hits × streak (capped at ×10) — no fixed bonus needed */
 #define CURSOR_RADIUS     10
 
-typedef enum { GS_MENU = 0, GS_PLAYING, GS_GAME_OVER } game_state_t;
+typedef enum { GS_MENU = 0, GS_PLAYING, GS_PAUSED, GS_GAME_OVER } game_state_t;
 typedef enum { DIFF_EASY = 0, DIFF_MEDIUM = 1, DIFF_HARD = 2, DIFF_MOVING = 3 } difficulty_t;
 #define DIFF_COUNT 4
 
@@ -34,10 +33,10 @@ typedef struct {
     bool     active;
     uint16_t x, y;
     uint16_t size;
-    uint32_t lifetime;    /* counts DOWN from max_life → 0 */
+    uint32_t lifetime;
     uint32_t max_life;
-    uint32_t fade;        /* counts UP from 0 → FADE_FRAMES (fully visible) */
-    int8_t   vx;          /* horizontal velocity in pixels/frame (Moving mode) */
+    uint32_t fade;
+    int8_t   vx;
 } target_t;
 
 typedef struct {
@@ -50,9 +49,9 @@ typedef struct {
     int      menu_sel;
     uint8_t  rtc_h, rtc_m, rtc_s;
     uint32_t rng;
-    /* High scores per difficulty, persistent for the session */
     uint32_t high_score[DIFF_COUNT];
-    bool     new_high_score;  /* set when current run beats the record */
+    bool     new_high_score;
+    int      pause_sel;
 } game_ctx_t;
 
 void game_init(game_ctx_t *ctx);
