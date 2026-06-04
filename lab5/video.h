@@ -62,6 +62,7 @@ int vg_draw_pixmap(uint8_t *pixmap, xpm_image_t img, uint16_t x, uint16_t y);
 #define COLOR_GRAY       0x888888u
 #define COLOR_DARK_GRAY  0x444444u
 #define COLOR_CROSSHAIR  0xFFFFFFu
+#define COLOR_NEON_PINK 0xFF007Fu
 
 /* ---- Double buffering ---- */
 int  vg_init_double_buffer(void);
