@@ -3,10 +3,34 @@
 #include "render_cursor.h"
 #include "video.h"
 #include "font.h"
+#include "images/background.xpm"
+
+void draw_menu_background() {
+    static uint32_t *cores_carregadas = NULL;
+    static xpm_image_t img;
+    static bool imagem_carregada = false;
+
+    if (!imagem_carregada) {
+        uint8_t *mapa_pixeis = xpm_load((xpm_map_t)_d25919e4acf40adbb18337ca7fd3277QoDygFNo8uE4TI0P, XPM_8_8_8_8, &img);
+        if (mapa_pixeis != NULL) {
+            cores_carregadas = (uint32_t *)mapa_pixeis;
+            imagem_carregada = true;
+        } else {
+            return; 
+        }
+    }
+
+    for (uint16_t y = 0; y < img.height; y++) {
+        for (uint16_t x = 0; x < img.width; x++) {
+            uint32_t cor_atual = cores_carregadas[y * img.width + x];
+            screen_draw_pixel(x, y, cor_atual);
+        }
+    }
+}
 
 void render_menu(const game_ctx_t *ctx) {
-    screen_fill(COLOR_BG);
-    font_draw_string_centred("AIMLABS", 90, COLOR_WHITE, 5);
+    draw_menu_background();
+    font_draw_string_centred("AIMLABS", 90, COLOR_NEON_PINK, 5);
 
     /* Best scores panel */
     const char *diff_names[4] = {"EASY","MED","HARD","MOV"};
@@ -48,3 +72,5 @@ void render_menu(const game_ctx_t *ctx) {
     font_draw_string_centred("ESC  QUIT", 514, COLOR_GRAY, 1);
     draw_cursor(ctx->cursor_x, ctx->cursor_y);
 }
+
+
