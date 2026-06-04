@@ -3,29 +3,11 @@
 #include "render_cursor.h"
 #include "video.h"
 #include "font.h"
-#include "images/background.xpm"
+#include "render_xpm.h"
+#include "images/menu_background.xpm"
 
 void draw_menu_background() {
-    static uint32_t *cores_carregadas = NULL;
-    static xpm_image_t img;
-    static bool imagem_carregada = false;
-
-    if (!imagem_carregada) {
-        uint8_t *mapa_pixeis = xpm_load((xpm_map_t)_d25919e4acf40adbb18337ca7fd3277QoDygFNo8uE4TI0P, XPM_8_8_8_8, &img);
-        if (mapa_pixeis != NULL) {
-            cores_carregadas = (uint32_t *)mapa_pixeis;
-            imagem_carregada = true;
-        } else {
-            return; 
-        }
-    }
-
-    for (uint16_t y = 0; y < img.height; y++) {
-        for (uint16_t x = 0; x < img.width; x++) {
-            uint32_t cor_atual = cores_carregadas[y * img.width + x];
-            screen_draw_pixel(x, y, cor_atual);
-        }
-    }
+    draw_xpm((xpm_map_t)_d25919e4acf40adbb18337ca7fd3277QoDygFNo8uE4TI0P, 0, 0);
 }
 
 static void draw_uint32(uint32_t v, uint16_t x, uint16_t y, uint32_t col, uint8_t sc) {
@@ -72,8 +54,8 @@ void render_menu(const game_ctx_t *ctx) {
 }
 
 void render_diff_select(const game_ctx_t *ctx) {
-    screen_fill(COLOR_BG);
-    font_draw_string_centred("AIMLABS", 62, COLOR_WHITE, 5);
+    draw_menu_background();
+    font_draw_string_centred("AIMLABS", 62,  COLOR_NEON_PINK, 5);
 
     const char *mode_names[3]  = {"NORMAL", "MOVING", "MATCHING"};
     uint32_t    mode_cols[3]   = {COLOR_CYAN, COLOR_YELLOW, COLOR_GREEN};

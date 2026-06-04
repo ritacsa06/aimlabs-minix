@@ -2,6 +2,7 @@ PROG = proj
 SRCS = proj.c game.c game_target.c game_render.c \
     render_cursor.c render_target.c render_hud.c \
     render_menu.c render_gameover.c render_pause.c \
+    render_xpm.c \
     font.c rtc.c timer.c utils.c video.c mouse.c kbc.c
 
 .PATH: ${.CURDIR}/../lab1

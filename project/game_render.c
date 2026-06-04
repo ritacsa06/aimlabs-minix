@@ -5,14 +5,16 @@
 #include "render_target.h"
 #include "render_hud.h"
 #include "render_menu.h"
+#include "render_xpm.h"
 #include "render_gameover.h"
 #include "render_pause.h"
+#include "images/game_background.xpm"
 
 static void render_playing(const game_ctx_t *ctx) {
     bool     matching  = (ctx->mode == MODE_MATCHING);
     uint32_t cur_color = matching ? match_color_for(ctx->match_color_idx) : COLOR_CROSSHAIR;
-    screen_fill(COLOR_BG);
-    draw_hud(ctx);
+   draw_xpm((xpm_map_t)f6434a0f5bca4b11d42b1b94a01f530c6oCqCJGJkWcksSJg, 0, 0);
+   draw_hud(ctx);
     for (int i = 0; i < MAX_TARGETS; i++)
         if (ctx->targets[i].active) draw_target(&ctx->targets[i], matching);
     draw_cursor(ctx->cursor_x, ctx->cursor_y, cur_color);
