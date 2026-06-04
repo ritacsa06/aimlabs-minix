@@ -20,7 +20,7 @@ void render_game_over(const game_ctx_t *ctx) {
     font_draw_uint(ctx->score,(uint16_t)(px+16),(uint16_t)(py+28),COLOR_WHITE,3);
 
     font_draw_string("BEST",(uint16_t)(px+160),(uint16_t)(py+16),COLOR_GRAY,1);
-    font_draw_uint(ctx->high_score[ctx->difficulty],
+    font_draw_uint(ctx->high_score[ctx->mode][ctx->difficulty],
                    (uint16_t)(px+160),(uint16_t)(py+28),COLOR_YELLOW,2);
 
     font_draw_string("HITS",(uint16_t)(px+16),(uint16_t)(py+80),COLOR_GRAY,1);

@@ -10,13 +10,18 @@ uint32_t blend_color(uint32_t c1, uint32_t c2, uint32_t alpha) {
     return ((uint32_t)r<<16)|((uint32_t)g<<8)|b;
 }
 
-void draw_target(const target_t *t) {
+void draw_target(const target_t *t, bool matching_mode) {
     bool     fading   = (t->fade < FADE_FRAMES);
     uint32_t alpha    = fading ? (t->fade * 255u / FADE_FRAMES) : 255u;
     uint32_t pct      = fading ? 100u : t->lifetime * 100u / t->max_life;
-    uint32_t full_col = pct > 60 ? COLOR_GREEN : pct > 30 ? COLOR_YELLOW : COLOR_RED;
-    uint32_t col      = blend_color(COLOR_BG, full_col, alpha);
-    uint32_t border   = blend_color(COLOR_BG, COLOR_BLACK, alpha);
+    uint32_t full_col;
+    if (matching_mode) {
+        full_col = match_color_for(t->color_idx);
+    } else {
+        full_col = pct > 60 ? COLOR_GREEN : pct > 30 ? COLOR_YELLOW : COLOR_RED;
+    }
+    uint32_t col    = blend_color(COLOR_BG, full_col, alpha);
+    uint32_t border = blend_color(COLOR_BG, COLOR_BLACK, alpha);
 
     screen_draw_rect(t->x, t->y, t->size, t->size, col);
     screen_draw_rect_outline(t->x, t->y, t->size, t->size, border);
