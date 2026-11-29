@@ -25,5 +25,5 @@ The project follows a layered architecture (`proj.c` event loop $\rightarrow$ St
 - **Video Card (`VBE`):** Pixel-level drawing with **Double Buffering** to prevent screen tearing during high-intensity rounds.
 
 ## Documentation & Team
-- 📄 [Technical Report (PDF)](docs/Report_Aimlabs.pdf)
+- 📄 [Technical Report (PDF)](docs)
 - **Developed by:** Rita Alves, Guilherme Pinho, Nuno Carvalho, and Nuno Sousa (FEUP)
